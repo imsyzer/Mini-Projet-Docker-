@@ -1,0 +1,86 @@
+# ---------- API de sentiment ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sentiment-api
+  namespace: sentiment
+  labels:
+    app: sentiment-api
+spec:
+  replicas: 2
+  # Mise à jour sans coupure : on ajoute un nouveau pod avant d'en retirer un
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: sentiment-api
+  template:
+    metadata:
+      labels:
+        app: sentiment-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: api
+          image: ghcr.io/imsyzer/mini-projet-docker:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: sentiment-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: sentiment-db
+                  key: DATABASE_URL
+          # Readiness : le pod reçoit du trafic seulement si l'appli ET la base répondent
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          # Liveness : on redémarre le pod seulement si l'appli elle-même est bloquée
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          # Laisse le temps au Service de retirer le pod avant son arrêt (pas de requête perdue)
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentiment-api
+  namespace: sentiment
+spec:
+  # Avec Docker Desktop, LoadBalancer rend le service accessible sur localhost
+  type: LoadBalancer
+  selector:
+    app: sentiment-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
