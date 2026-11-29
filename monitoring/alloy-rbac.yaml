@@ -1,0 +1,23 @@
+# Droit supplémentaire pour Alloy : lire les métriques CPU/mémoire des pods (cAdvisor)
+# en passant par l'API Kubernetes (ressource nodes/proxy). Sans lui : HTTP 403 Forbidden.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: alloy-cadvisor
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "nodes/proxy", "nodes/metrics"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: alloy-cadvisor
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: alloy-cadvisor
+subjects:
+  - kind: ServiceAccount
+    name: alloy
+    namespace: monitoring
