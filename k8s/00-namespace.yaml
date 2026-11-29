@@ -1,0 +1,5 @@
+# Un espace dédié au projet dans le cluster
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sentiment
